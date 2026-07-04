@@ -1,0 +1,200 @@
+openapi: 3.0.3
+
+info:
+  title: «Глина» API — Auth
+  description: >-
+    Аутентификация клиента по номеру телефона с подтверждением одноразовым кодом (OTP).
+    Часть клиентского API гончарной мастерской «Глина» — запись на групповые мастер-классы.
+  version: 1.0.0
+
+servers:
+  - url: https://api.glina.example/v1
+    description: Production — продакшен-окружение
+  - url: https://staging-api.glina.example/v1
+    description: Staging — тестовое окружение
+
+tags:
+  - name: Auth
+    description: Аутентификация по телефону и OTP (FR-1)
+
+security:
+  - bearerAuth: []
+
+paths:
+  /auth/request-code:
+    post:
+      tags:
+        - Auth
+      summary: Запросить код подтверждения (OTP)
+      operationId: requestAuthCode
+      description: >-
+        Отправляет одноразовый код на номер телефона по SMS (шаг 1 регистрации/входа,
+        SCR-001). Код хранится на бэкенде, отдельной сущностью в модели клиента нет.
+
+
+        Правила:
+
+        - Номер телефона — формат E.164 (RequestCodeRequest.phone).
+
+        - TTL кода — ttl_seconds (по умолчанию 300 с); после истечения verify-code
+          вернёт invalid_code.
+
+        - Повторная отправка не раньше resend_after_seconds (по умолчанию 60 с) → 429.
+
+        - Лимит отправок с одного номера за период → 429.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "models.yaml#/components/schemas/RequestCodeRequest"
+      responses:
+        "200":
+          description: Код успешно отправлен
+          content:
+            application/json:
+              schema:
+                $ref: "models.yaml#/components/schemas/RequestCodeResponse"
+        "400":
+          $ref: "../common/models.yaml#/components/responses/BadRequest"
+        "429":
+          $ref: "../common/models.yaml#/components/responses/TooManyRequests"
+        default:
+          $ref: "../common/models.yaml#/components/responses/InternalError"
+
+  /auth/verify-code:
+    post:
+      tags:
+        - Auth
+      summary: Подтвердить код и войти/зарегистрироваться
+      operationId: verifyAuthCode
+      description: >-
+        Проверяет OTP и возвращает пару токенов сессии (access + refresh), профиль
+        клиента и флаг is_new. Для нового клиента (is_new=true) поле client.name пустое —
+        имя задаётся через PATCH /profile (SCR-001). Существующий клиент возвращается
+        с заполненным именем.
+
+
+        Неверный или истёкший код → 400 с code=invalid_code. Слишком частые попытки → 429.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "models.yaml#/components/schemas/VerifyCodeRequest"
+      responses:
+        "200":
+          description: Успешный вход; is_new=true если зарегистрирован новый клиент
+          content:
+            application/json:
+              schema:
+                $ref: "models.yaml#/components/schemas/VerifyCodeResponse"
+        "400":
+          $ref: "../common/models.yaml#/components/responses/BadRequest"
+        "429":
+          $ref: "../common/models.yaml#/components/responses/TooManyRequests"
+        default:
+          $ref: "../common/models.yaml#/components/responses/InternalError"
+
+  /auth/refresh:
+    post:
+      tags:
+        - Auth
+      summary: Обновить токен сессии
+      operationId: refreshToken
+      description: >-
+        Обменивает действительный refresh-токен на новую пару access + refresh
+        (ротация). Истёкший или отозванный refresh → 401.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "models.yaml#/components/schemas/RefreshTokenRequest"
+      responses:
+        "200":
+          description: Выдана новая пара токенов
+          content:
+            application/json:
+              schema:
+                $ref: "models.yaml#/components/schemas/TokenPair"
+        "400":
+          $ref: "../common/models.yaml#/components/responses/BadRequest"
+        "401":
+          $ref: "../common/models.yaml#/components/responses/Unauthorized"
+        default:
+          $ref: "../common/models.yaml#/components/responses/InternalError"
+
+  /auth/logout:
+    post:
+      tags:
+        - Auth
+      summary: Выход
+      operationId: logout
+      description: >-
+        Завершает текущую сессию: инвалидирует refresh-токен и связанный access-токен.
+      responses:
+        "204":
+          description: Сессия завершена
+        "401":
+          $ref: "../common/models.yaml#/components/responses/Unauthorized"
+        default:
+          $ref: "../common/models.yaml#/components/responses/InternalError"
+
+  /auth/push-tokens:
+    post:
+      tags:
+        - Auth
+      summary: Зарегистрировать push-токен
+      operationId: registerPushToken
+      description: >-
+        Регистрирует push-токен устройства для текущего клиента: уведомления об отмене
+        занятия мастерской (FR-19) и напоминания о записи (FR-20). Повтор с тем же
+        токеном идемпотентен. Один клиент может иметь несколько токенов (несколько
+        устройств).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "models.yaml#/components/schemas/PushTokenRequest"
+      responses:
+        "204":
+          description: Push-токен зарегистрирован/обновлён
+        "400":
+          $ref: "../common/models.yaml#/components/responses/BadRequest"
+        "401":
+          $ref: "../common/models.yaml#/components/responses/Unauthorized"
+        default:
+          $ref: "../common/models.yaml#/components/responses/InternalError"
+    delete:
+      tags:
+        - Auth
+      summary: Удалить push-токен
+      operationId: deletePushToken
+      description: >-
+        Снимает регистрацию push-токена устройства (выход, отключение уведомлений).
+        Токен передаётся в теле запроса, а не в URL.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "models.yaml#/components/schemas/PushTokenDeleteRequest"
+      responses:
+        "204":
+          description: Push-токен удалён (идемпотентно, если уже отсутствовал)
+        "401":
+          $ref: "../common/models.yaml#/components/responses/Unauthorized"
+        "404":
+          $ref: "../common/models.yaml#/components/responses/NotFound"
+        default:
+          $ref: "../common/models.yaml#/components/responses/InternalError"
+
+components:
+  securitySchemes:
+    bearerAuth:
+      $ref: "models.yaml#/components/securitySchemes/bearerAuth"

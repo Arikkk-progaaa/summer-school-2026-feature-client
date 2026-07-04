@@ -1,0 +1,102 @@
+# Программа (Route) и мастер (Instructor) — справочные объекты read-only.
+# Имена схем JSON сохранены для совместимости; семантика — см. data-model.md.
+
+components:
+  schemas:
+    RouteType:
+      type: string
+      description: >-
+        Тип программы занятия. novice — лепка для новичков (потолок ≤ 6);
+        experienced — работа на гончарном круге (потолок ≤ 10 кругов).
+      enum:
+        - novice
+        - experienced
+
+    Geometry:
+      description: >-
+        Геометрия маршрута (legacy SUP). В MVP «Глины» не используется;
+        опционально для совместимости.
+      oneOf:
+        - type: array
+          items:
+            type: array
+            minItems: 2
+            maxItems: 2
+            items:
+              type: number
+        - type: string
+          description: Encoded polyline.
+
+    Route:
+      type: object
+      description: >-
+        Программа занятия (домен Program). Read-only справочник. Вложена в слот
+        как поле `route`.
+      required:
+        - id
+        - name
+        - type
+        - capacity_cap
+        - duration_min
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          description: Название программы.
+          example: Лепка для новичков
+        description:
+          type: string
+          nullable: true
+          description: Описание программы для карточки слота (SCR-003).
+          example: >-
+            Базовые техники лепки из глины — подходит тем, кто никогда не пробовал.
+        type:
+          $ref: '#/components/schemas/RouteType'
+        capacity_cap:
+          type: integer
+          description: >-
+            Потолок мест программы: novice — не более 6; experienced — не более 10.
+          example: 6
+        duration_min:
+          type: integer
+          description: Длительность занятия в минутах (обычно 120–150).
+          example: 120
+        geometry:
+          $ref: '#/components/schemas/Geometry'
+
+    Instructor:
+      type: object
+      description: Мастер, ведущий занятие (домен Master).
+      required:
+        - id
+        - name
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          example: Марина
+        photo_url:
+          type: string
+          format: uri
+          nullable: true
+          description: >-
+            URL фото мастера для карточки слота и списка (FR-5, ответ Q8).
+            Null — показывается placeholder с инициалами.
+          example: https://cdn.glina.example/instructors/marina.jpg
+
+    InstructorListResponse:
+      type: object
+      required:
+        - items
+        - meta
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Instructor'
+        meta:
+          $ref: '../common/models.yaml#/components/schemas/PaginationMeta'

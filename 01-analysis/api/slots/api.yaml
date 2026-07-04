@@ -1,0 +1,89 @@
+openapi: 3.0.3
+
+info:
+  title: «Глина» API — Slots
+  description: >-
+    Просмотр слотов расписания мастер-классов (read-only проекция из существующей
+    инфраструктуры). Фильтры и пагинация (FR-2–FR-5).
+  version: 1.0.0
+
+servers:
+  - url: https://api.glina.example/v1
+    description: Production — продакшен-окружение
+  - url: https://staging-api.glina.example/v1
+    description: Staging — тестовое окружение
+
+tags:
+  - name: Slots
+    description: Мастер-классы / слоты, read-only
+
+security:
+  - bearerAuth: []
+
+paths:
+  /slots:
+    get:
+      tags:
+        - Slots
+      summary: Список слотов с фильтрами
+      operationId: listSlots
+      description: >-
+        Предстоящие мастер-классы с фильтрами и пагинацией (SCR-002, BS-001).
+        Read-only проекция (NFR-2). По умолчанию only_available=false. Сортировка
+        по start_at по возрастанию.
+
+
+        Дефолтный диапазон (FR-2, R-027): date_from — текущий момент; date_to —
+        date_from + 7 дней. Границы включительные. Отменённые слоты (cancelled)
+        попадают в выдачу; запись на них недоступна (410).
+      parameters:
+        - $ref: '../common/models.yaml#/components/parameters/DateFromParam'
+        - $ref: '../common/models.yaml#/components/parameters/DateToParam'
+        - $ref: '../common/models.yaml#/components/parameters/RouteTypeParam'
+        - $ref: '../common/models.yaml#/components/parameters/InstructorIdParam'
+        - $ref: '../common/models.yaml#/components/parameters/OnlyAvailableParam'
+        - $ref: '../common/models.yaml#/components/parameters/LimitParam'
+        - $ref: '../common/models.yaml#/components/parameters/OffsetParam'
+      responses:
+        '200':
+          description: Список слотов
+          content:
+            application/json:
+              schema:
+                $ref: './models.yaml#/components/schemas/SlotListResponse'
+        '400':
+          $ref: '../common/models.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../common/models.yaml#/components/responses/Unauthorized'
+        default:
+          $ref: '../common/models.yaml#/components/responses/InternalError'
+
+  /slots/{slotId}:
+    get:
+      tags:
+        - Slots
+      summary: Карточка слота
+      operationId: getSlot
+      description: >-
+        Полные данные мастер-класса для карточки (SCR-003): программа, мастер,
+        места, прокатный фонд, цены, адрес мастерской (meeting_point).
+      parameters:
+        - $ref: '../common/models.yaml#/components/parameters/SlotIdParam'
+      responses:
+        '200':
+          description: Данные слота
+          content:
+            application/json:
+              schema:
+                $ref: './models.yaml#/components/schemas/Slot'
+        '401':
+          $ref: '../common/models.yaml#/components/responses/Unauthorized'
+        '404':
+          $ref: '../common/models.yaml#/components/responses/NotFound'
+        default:
+          $ref: '../common/models.yaml#/components/responses/InternalError'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      $ref: '../auth/models.yaml#/components/securitySchemes/bearerAuth'

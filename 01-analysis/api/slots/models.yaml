@@ -1,0 +1,172 @@
+# Слот (мастер-класс) — read-only-проекция и её представления.
+# Поля route / instructor — домен Program / Master (см. data-model.md).
+
+components:
+  schemas:
+    SlotStatus:
+      type: string
+      description: Статус слота.
+      enum:
+        - scheduled
+        - cancelled
+
+    Slot:
+      type: object
+      description: >-
+        Полная карточка мастер-класса. Read-only. «Прошедшее» — производное по
+        start_at < now (FR-12), отдельным статусом не хранится.
+
+
+        Доступность (FR-9–FR-11):
+
+        - max_seats_per_booking — максимум мест в одной брони (расчёт сервера).
+
+        - rental_count в брони ≤ free_rental_boards (прокатные комплекты).
+
+        - «Своё» занимает место (free_seats), прокатный фонд не расходует (FR-10).
+
+        - «Прокат» занимает место и расходует комплект (FR-10).
+
+
+        Цены (FR-18): price — за место, rental_price — прокат за комплект, RUB.
+        price_total брони = price·seats_count + rental_price·rental_count.
+      required:
+        - id
+        - start_at
+        - route
+        - instructor
+        - total_seats
+        - free_seats
+        - free_rental_boards
+        - max_seats_per_booking
+        - price
+        - rental_price
+        - meeting_point
+        - status
+      properties:
+        id:
+          type: string
+          format: uuid
+        start_at:
+          type: string
+          format: date-time
+          description: Дата и время начала занятия (UTC, источник истины — сервер).
+        route:
+          $ref: '../instructors/models.yaml#/components/schemas/Route'
+        instructor:
+          $ref: '../instructors/models.yaml#/components/schemas/Instructor'
+        total_seats:
+          type: integer
+          minimum: 1
+          description: Общее число мест в группе.
+          example: 6
+        free_seats:
+          type: integer
+          minimum: 0
+          description: Свободно мест (расчётное).
+          example: 4
+        free_rental_boards:
+          type: integer
+          minimum: 0
+          description: >-
+            Свободно прокатных комплектов (инструменты/фартук). Поле API `*_boards`.
+          example: 8
+        max_seats_per_booking:
+          type: integer
+          minimum: 1
+          description: >-
+            Максимум мест в одной брони для этого слота (расчёт сервера:
+            min(free_seats, route.capacity_cap, …)). Лимит степпера SCR-004.
+          example: 3
+        price:
+          type: integer
+          minimum: 0
+          description: Цена за одно место, RUB.
+          example: 2500
+        rental_price:
+          type: integer
+          minimum: 0
+          description: Тариф проката за один комплект, RUB.
+          example: 500
+        meeting_point:
+          type: string
+          description: Адрес мастерской (R-015).
+          example: ул. Гончарная, 12, мастерская «Глина»
+        meeting_point_lat:
+          type: number
+          format: float
+          nullable: true
+          description: Широта (опционально; карты вне MVP UI).
+        meeting_point_lng:
+          type: number
+          format: float
+          nullable: true
+          description: Долгота (опционально; карты вне MVP UI).
+        status:
+          $ref: '#/components/schemas/SlotStatus'
+
+    SlotSummary:
+      type: object
+      description: Урезанное представление для списка (SCR-002).
+      required:
+        - id
+        - start_at
+        - route
+        - instructor
+        - price
+        - rental_price
+        - total_seats
+        - free_seats
+        - free_rental_boards
+        - max_seats_per_booking
+        - status
+      properties:
+        id:
+          type: string
+          format: uuid
+        start_at:
+          type: string
+          format: date-time
+        route:
+          $ref: '../instructors/models.yaml#/components/schemas/Route'
+        instructor:
+          $ref: '../instructors/models.yaml#/components/schemas/Instructor'
+        price:
+          type: integer
+          minimum: 0
+          example: 2500
+        rental_price:
+          type: integer
+          minimum: 0
+          example: 500
+        total_seats:
+          type: integer
+          minimum: 1
+          example: 6
+        free_seats:
+          type: integer
+          minimum: 0
+          example: 4
+        free_rental_boards:
+          type: integer
+          minimum: 0
+          example: 8
+        max_seats_per_booking:
+          type: integer
+          minimum: 1
+          example: 3
+        status:
+          $ref: '#/components/schemas/SlotStatus'
+
+    SlotListResponse:
+      type: object
+      required:
+        - items
+        - meta
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/SlotSummary'
+        meta:
+          $ref: '../common/models.yaml#/components/schemas/PaginationMeta'

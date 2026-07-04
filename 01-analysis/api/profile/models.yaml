@@ -1,0 +1,42 @@
+# Клиент и запрос на обновление профиля.
+
+components:
+  schemas:
+    Client:
+      type: object
+      description: >-
+        Клиент мастерской «Глина». Логин — телефон E.164 (FR-1). После verify-code
+        с is_new=true поле name пустое до PATCH /profile (SCR-001).
+      required:
+        - id
+        - phone
+        - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          description: Имя клиента. Отсутствует у нового до PATCH /profile.
+          minLength: 1
+          maxLength: 100
+          example: Анна
+        phone:
+          type: string
+          description: Телефон E.164 — логин.
+          pattern: '^\+[1-9]\d{1,14}$'
+          example: '+79991234567'
+        created_at:
+          type: string
+          format: date-time
+
+    UpdateProfileRequest:
+      type: object
+      required:
+        - name
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+          example: Анна

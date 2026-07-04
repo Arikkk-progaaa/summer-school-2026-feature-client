@@ -1,0 +1,50 @@
+openapi: 3.0.3
+
+info:
+  title: «Глина» API — Instructors
+  description: >-
+    Справочник мастеров (read-only) для фильтра по мастеру (FR-4, BS-001).
+    Поле API `Instructor` — домен Master; `Route` — домен Program.
+  version: 1.0.0
+
+servers:
+  - url: https://api.glina.example/v1
+    description: Production — продакшен-окружение
+  - url: https://staging-api.glina.example/v1
+    description: Staging — тестовое окружение
+
+tags:
+  - name: Instructors
+    description: Справочник мастеров (домен Master)
+
+security:
+  - bearerAuth: []
+
+paths:
+  /instructors:
+    get:
+      tags:
+        - Instructors
+      summary: Справочник мастеров
+      operationId: listInstructors
+      description: >-
+        Список мастеров для фильтра (BS-001). Read-only проекция (NFR-2).
+      parameters:
+        - $ref: '../common/models.yaml#/components/parameters/LimitParam'
+        - $ref: '../common/models.yaml#/components/parameters/OffsetParam'
+      responses:
+        '200':
+          description: Список мастеров
+          content:
+            application/json:
+              schema:
+                $ref: './models.yaml#/components/schemas/InstructorListResponse'
+        '401':
+          $ref: '../common/models.yaml#/components/responses/Unauthorized'
+        default:
+          $ref: '../common/models.yaml#/components/responses/InternalError'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      $ref: '../auth/models.yaml#/components/securitySchemes/bearerAuth'

@@ -1,0 +1,167 @@
+openapi: 3.0.3
+
+info:
+  title: «Глина» API — Bookings
+  description: >-
+    Бронирования клиента: создание, список, детали и отмена. Запись на
+    мастер-классы гончарной мастерской «Глина» (FR-6–FR-18).
+  version: 1.0.0
+
+servers:
+  - url: https://api.glina.example/v1
+    description: Production — продакшен-окружение
+  - url: https://staging-api.glina.example/v1
+    description: Staging — тестовое окружение
+
+tags:
+  - name: Bookings
+    description: Записи / бронирования
+
+security:
+  - bearerAuth: []
+
+paths:
+  /bookings:
+    post:
+      tags:
+        - Bookings
+      summary: Создать бронь
+      operationId: createBooking
+      description: >-
+        Запись на мастер-класс (SCR-004, UC-1). seats_count ≥ 1, rental_count
+        0..seats_count. Итог price_total считает сервер (FR-18). Операция атомарна
+        (NFR-3).
+
+
+        Idempotency-Key обязателен (UUID). Повтор с тем же ключом и телом → тот же
+        201. Тот же ключ, другое тело → 409 idempotency_key_conflict.
+
+
+        Исходы: 201 успех; 409 slot_full / double_booking / idempotency_key_conflict;
+        410 slot_cancelled (FR-17). См. api-sequence.md.
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: Ключ идемпотентности для безопасного повтора при сетевом сбое.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './models.yaml#/components/schemas/CreateBookingRequest'
+      responses:
+        '201':
+          description: Бронь создана
+          content:
+            application/json:
+              schema:
+                $ref: './models.yaml#/components/schemas/CreateBookingResponse'
+        '400':
+          $ref: '../common/models.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../common/models.yaml#/components/responses/Unauthorized'
+        '409':
+          $ref: '../common/models.yaml#/components/responses/Conflict'
+        '410':
+          $ref: '../common/models.yaml#/components/responses/Gone'
+        '422':
+          $ref: '../common/models.yaml#/components/responses/UnprocessableEntity'
+        default:
+          $ref: '../common/models.yaml#/components/responses/InternalError'
+    get:
+      tags:
+        - Bookings
+      summary: Мои брони
+      operationId: listBookings
+      description: >-
+        Список броней текущего клиента (SCR-005, FR-12, NFR-5). Пагинация
+        limit/offset. Сортировка по slot.start_at по убыванию. Фильтр status
+        опционален (OR). Группировка предстоящие/прошедшие — на клиенте по
+        slot.start_at.
+      parameters:
+        - $ref: '../common/models.yaml#/components/parameters/BookingStatusParam'
+        - $ref: '../common/models.yaml#/components/parameters/LimitParam'
+        - $ref: '../common/models.yaml#/components/parameters/OffsetParam'
+      responses:
+        '200':
+          description: Список броней клиента
+          content:
+            application/json:
+              schema:
+                $ref: './models.yaml#/components/schemas/BookingListResponse'
+        '401':
+          $ref: '../common/models.yaml#/components/responses/Unauthorized'
+        default:
+          $ref: '../common/models.yaml#/components/responses/InternalError'
+
+  /bookings/{bookingId}:
+    get:
+      tags:
+        - Bookings
+      summary: Детали брони
+      operationId: getBooking
+      description: >-
+        Полные данные брони с вложенным слотом для SCR-006. Только свои брони
+        (NFR-5).
+      parameters:
+        - $ref: '../common/models.yaml#/components/parameters/BookingIdParam'
+      responses:
+        '200':
+          description: Детали брони
+          content:
+            application/json:
+              schema:
+                $ref: './models.yaml#/components/schemas/Booking'
+        '401':
+          $ref: '../common/models.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../common/models.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: '../common/models.yaml#/components/responses/NotFound'
+        default:
+          $ref: '../common/models.yaml#/components/responses/InternalError'
+
+  /bookings/{bookingId}/cancel:
+    post:
+      tags:
+        - Bookings
+      summary: Отменить бронь
+      operationId: cancelBooking
+      description: >-
+        Отмена записи клиентом (SCR-006, BS-003, UC-2). Порог ранней отмены —
+        **12 часов** до slot.start_at (FR-14, ответ заказчика Q10): ≥12 ч →
+        cancelled (места и прокат возвращаются); <12 ч → late_cancel (места не
+        возвращаются, FR-15). Поле cancel_preview в Booking — предпросмотр до
+        confirm. Отмена недоступна после старта занятия → 422 slot_started.
+      parameters:
+        - $ref: '../common/models.yaml#/components/parameters/BookingIdParam'
+      responses:
+        '200':
+          description: >-
+            Бронь отменена; status = cancelled или late_cancel, заполнено
+            cancelled_at
+          content:
+            application/json:
+              schema:
+                $ref: './models.yaml#/components/schemas/Booking'
+        '401':
+          $ref: '../common/models.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../common/models.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: '../common/models.yaml#/components/responses/NotFound'
+        '409':
+          $ref: '../common/models.yaml#/components/responses/Conflict'
+        '422':
+          $ref: '../common/models.yaml#/components/responses/UnprocessableEntity'
+        default:
+          $ref: '../common/models.yaml#/components/responses/InternalError'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      $ref: '../auth/models.yaml#/components/securitySchemes/bearerAuth'

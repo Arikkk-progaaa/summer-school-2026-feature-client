@@ -1,0 +1,14 @@
+{
+  "name": "glina-api-docs",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Клиентское API гончарной мастерской «Глина» — запись на мастер-классы (мульти-файловый OpenAPI)",
+  "scripts": {
+    "lint": "redocly lint",
+    "preview": "redocly preview-docs",
+    "bundle": "for d in auth slots bookings profile instructors; do redocly bundle $d -o dist/$d.yaml; done"
+  },
+  "devDependencies": {
+    "@redocly/cli": "^1.34.0"
+  }
+}

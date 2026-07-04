@@ -1,0 +1,148 @@
+openapi: 3.0.3
+
+info:
+  title: «Глина» API — Profile
+  description: >-
+    Профиль клиента: просмотр и смена имени (FR-1). Смена телефона и удаление
+    аккаунта — контракт для развития; экран профиля вне MVP UI.
+  version: 1.0.0
+
+servers:
+  - url: https://api.glina.example/v1
+    description: Production — продакшен-окружение
+  - url: https://staging-api.glina.example/v1
+    description: Staging — тестовое окружение
+
+tags:
+  - name: Profile
+    description: Профиль клиента
+
+security:
+  - bearerAuth: []
+
+paths:
+  /profile:
+    get:
+      tags:
+        - Profile
+      summary: Получить профиль
+      operationId: getProfile
+      description: Данные текущего клиента (NFR-5).
+      responses:
+        '200':
+          description: Профиль клиента
+          content:
+            application/json:
+              schema:
+                $ref: './models.yaml#/components/schemas/Client'
+        '401':
+          $ref: '../common/models.yaml#/components/responses/Unauthorized'
+        default:
+          $ref: '../common/models.yaml#/components/responses/InternalError'
+    patch:
+      tags:
+        - Profile
+      summary: Обновить имя
+      operationId: updateProfile
+      description: >-
+        Задаёт имя после регистрации (SCR-001, шаг дозаполнения после verify-code
+        при is_new=true). Телефон здесь не меняется.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './models.yaml#/components/schemas/UpdateProfileRequest'
+      responses:
+        '200':
+          description: Обновлённый профиль клиента
+          content:
+            application/json:
+              schema:
+                $ref: './models.yaml#/components/schemas/Client'
+        '400':
+          $ref: '../common/models.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../common/models.yaml#/components/responses/Unauthorized'
+        default:
+          $ref: '../common/models.yaml#/components/responses/InternalError'
+    delete:
+      tags:
+        - Profile
+      summary: Удалить аккаунт
+      operationId: deleteAccount
+      description: >-
+        Удаление аккаунта и ПДн (вне MVP UI). Активные брони аннулируются с
+        освобождением мест; сессии и push-токены снимаются.
+      responses:
+        '204':
+          description: Аккаунт удалён
+        '401':
+          $ref: '../common/models.yaml#/components/responses/Unauthorized'
+        default:
+          $ref: '../common/models.yaml#/components/responses/InternalError'
+
+  /profile/phone/request-code:
+    post:
+      tags:
+        - Profile
+      summary: Запросить код для смены телефона
+      operationId: requestPhoneChangeCode
+      description: Смена логина с подтверждением OTP на новый номер (вне MVP UI).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '../auth/models.yaml#/components/schemas/ChangePhoneRequestCodeRequest'
+      responses:
+        '200':
+          description: Код отправлен на новый номер
+          content:
+            application/json:
+              schema:
+                $ref: '../auth/models.yaml#/components/schemas/RequestCodeResponse'
+        '400':
+          $ref: '../common/models.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../common/models.yaml#/components/responses/Unauthorized'
+        '409':
+          $ref: '../common/models.yaml#/components/responses/Conflict'
+        '429':
+          $ref: '../common/models.yaml#/components/responses/TooManyRequests'
+        default:
+          $ref: '../common/models.yaml#/components/responses/InternalError'
+
+  /profile/phone/confirm:
+    post:
+      tags:
+        - Profile
+      summary: Подтвердить смену телефона
+      operationId: confirmPhoneChange
+      description: Подтверждает новый номер кодом и обновляет phone клиента.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '../auth/models.yaml#/components/schemas/ChangePhoneConfirmRequest'
+      responses:
+        '200':
+          description: Обновлённый профиль клиента
+          content:
+            application/json:
+              schema:
+                $ref: './models.yaml#/components/schemas/Client'
+        '400':
+          $ref: '../common/models.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../common/models.yaml#/components/responses/Unauthorized'
+        '409':
+          $ref: '../common/models.yaml#/components/responses/Conflict'
+        default:
+          $ref: '../common/models.yaml#/components/responses/InternalError'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      $ref: '../auth/models.yaml#/components/securitySchemes/bearerAuth'
